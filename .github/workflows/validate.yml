@@ -19,6 +19,8 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component
+      # The test package does not pin Home Assistant's Bluetooth library, so follow Home Assistant's own list.
+      - run: pip install habluetooth -c "$(python -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')"
       - run: python -m pytest -q
   hassfest:
     runs-on: ubuntu-latest
