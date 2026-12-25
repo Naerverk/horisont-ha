@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
@@ -48,6 +49,8 @@ class HorisontCoordinator(DataUpdateCoordinator[SunState]):
         self._day: datetime | None = None
         self._spans: list[tuple[float, float]] = []
         self._next: dict[bool, float | None] = {}
+        self._before = 0.0
+        self._path: list[tuple[float, float, float]] = []
 
     async def _async_update_data(self) -> SunState:
         """Calculate in the executor, since a new day takes some work."""
@@ -58,6 +61,9 @@ class HorisontCoordinator(DataUpdateCoordinator[SunState]):
         if day != self._day:
             following = dt_util.start_of_local_day(day.date() + timedelta(days=1))
             self._spans = self.horizon.spans(day.timestamp(), following.timestamp())
+            yesterday = dt_util.start_of_local_day(day.date() - timedelta(days=1))
+            self._before = sum(b - a for a, b in self.horizon.spans(yesterday.timestamp(), day.timestamp()))
+            self._path = self.horizon.path(day.timestamp(), following.timestamp())
             self._next = {}
             self._day = day
         for want in (True, False):
@@ -78,6 +84,24 @@ class HorisontCoordinator(DataUpdateCoordinator[SunState]):
             appears=_time(self._next[True]),
             disappears=_time(self._next[False]),
         )
+
+    def card(self) -> dict[str, Any]:
+        """Everything the dashboard card draws. Times are Unix seconds. The position is left out."""
+        now, today = self.data, self.data.today.total_seconds()
+        return {
+            "horizon": self.horizon.line,
+            "path": self._path,
+            "top": 90 - abs(self.horizon.lat) + 23.5,
+            "south": self.horizon.lat >= 0,
+            "sunny": now.sunny,
+            "azimuth": round(now.azimuth, 2),
+            "altitude": round(now.altitude, 2),
+            "clearance": round(now.clearance, 2),
+            "today": round(today),
+            "change": round(today - self._before),
+            "appears": now.appears and now.appears.timestamp(),
+            "disappears": now.disappears and now.disappears.timestamp(),
+        }
 
 
 def _time(when: float | None) -> datetime | None:
