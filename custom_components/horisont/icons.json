@@ -1,0 +1,32 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "direct_sun": {
+        "default": "mdi:weather-night",
+        "state": {
+          "on": "mdi:white-balance-sunny"
+        }
+      }
+    },
+    "sensor": {
+      "next_sun": {
+        "default": "mdi:weather-sunset-up"
+      },
+      "next_shade": {
+        "default": "mdi:weather-sunset-down"
+      },
+      "first_sun": {
+        "default": "mdi:weather-sunset-up"
+      },
+      "last_sun": {
+        "default": "mdi:weather-sunset-down"
+      },
+      "sun_today": {
+        "default": "mdi:sun-clock"
+      },
+      "clearance": {
+        "default": "mdi:image-filter-hdr"
+      }
+    }
+  }
+}

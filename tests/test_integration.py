@@ -1,0 +1,48 @@
+"""Tests in a real Home Assistant. Skipped when it is not installed."""
+
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+pytest.importorskip("homeassistant")
+from homeassistant.config_entries import SOURCE_USER  # noqa: E402
+from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
+from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa: E402
+
+SITE = json.loads((Path(__file__).parent / "gjevilvasshytta.json").read_text())
+PLACE = {"latitude": SITE["lat"], "longitude": SITE["lon"]}
+
+
+@pytest.fixture(autouse=True)
+def allow_custom(enable_custom_integrations):
+    """Let Home Assistant load the integration."""
+
+
+async def test_setup_from_the_form(hass):
+    async def measured(*_args):
+        return 711.0, SITE["line"]
+
+    with patch("custom_components.horisont.config_flow.measure", measured):
+        flow = await hass.config_entries.flow.async_init("horisont", context={"source": SOURCE_USER})
+        assert flow["type"] is FlowResultType.FORM
+        flow = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"name": "Hytta", "location": PLACE, "elevation": 2, "surface": False}
+        )
+        await hass.async_block_till_done()
+        if flow["type"] is FlowResultType.SHOW_PROGRESS:
+            flow = await hass.config_entries.flow.async_configure(flow["flow_id"])
+    assert flow["type"] is FlowResultType.CREATE_ENTRY
+    assert flow["title"] == "Hytta" and len(flow["data"]["horizon"]) == 360
+
+
+async def test_entities(hass):
+    data = {**PLACE, "elevation": 2, "surface": False, "ground": 711.0, "horizon": SITE["line"]}
+    entry = MockConfigEntry(domain="horisont", title="Hytta", data=data)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.hytta_direct_sun").state in ("on", "off")
+    assert len(hass.states.async_entity_ids("sensor")) == 6
+    assert await hass.config_entries.async_unload(entry.entry_id)

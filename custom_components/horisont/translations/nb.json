@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hvor vil du vite når sola kommer?",
+        "description": "Sett markøren akkurat der sola skal regnes ut. Horisonten måles så én gang med høydedata fra Kartverket. Virker i Norge.",
+        "data": {
+          "name": "Navn",
+          "location": "Sted",
+          "elevation": "Høyde over bakken",
+          "surface": "Ta med hus og trær"
+        },
+        "data_description": {
+          "elevation": "Øyehøyden din, et vindu eller et solcellepanel.",
+          "surface": "Måler alt innen 400 meter. Tar lengre tid, og trær regnes som tette hele året."
+        }
+      },
+      "reconfigure": {
+        "title": "Endre stedet",
+        "description": "Horisonten måles på nytt når du går videre.",
+        "data": {
+          "name": "Navn",
+          "location": "Sted",
+          "elevation": "Høyde over bakken",
+          "surface": "Ta med hus og trær"
+        },
+        "data_description": {
+          "elevation": "Øyehøyden din, et vindu eller et solcellepanel.",
+          "surface": "Måler alt innen 400 meter. Tar lengre tid, og trær regnes som tette hele året."
+        }
+      }
+    },
+    "progress": {
+      "measure": "Måler horisonten. Det tar fra et halvt minutt til et par minutter."
+    },
+    "error": {
+      "no_coverage": "Kartverket har ikke høydedata her. Integrasjonen virker i Norge.",
+      "cannot_connect": "Fikk ikke kontakt med Kartverket. Prøv igjen om litt."
+    },
+    "abort": {
+      "reconfigure_successful": "Stedet er oppdatert."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "direct_sun": {
+        "name": "Direkte sol",
+        "state": {
+          "on": "Sol",
+          "off": "Ikke sol"
+        },
+        "state_attributes": {
+          "azimuth": {
+            "name": "Retning"
+          },
+          "sun_altitude": {
+            "name": "Solas høyde"
+          },
+          "horizon_altitude": {
+            "name": "Horisontens høyde"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "next_sun": {
+        "name": "Neste sol"
+      },
+      "next_shade": {
+        "name": "Neste skygge"
+      },
+      "first_sun": {
+        "name": "Første sol i dag"
+      },
+      "last_sun": {
+        "name": "Siste sol i dag"
+      },
+      "sun_today": {
+        "name": "Sol i dag"
+      },
+      "clearance": {
+        "name": "Sola over horisonten"
+      }
+    }
+  }
+}

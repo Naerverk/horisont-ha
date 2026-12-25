@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Where do you want the sun?",
+        "description": "Place the marker exactly where the sun should be calculated. The horizon is then measured once with elevation data from Kartverket. Works in Norway.",
+        "data": {
+          "name": "Name",
+          "location": "Place",
+          "elevation": "Height above the ground",
+          "surface": "Include houses and trees"
+        },
+        "data_description": {
+          "elevation": "Your eye level, a window or a solar panel.",
+          "surface": "Measures everything within 400 metres. Takes longer, and trees count as solid all year."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the place",
+        "description": "The horizon is measured again when you continue.",
+        "data": {
+          "name": "Name",
+          "location": "Place",
+          "elevation": "Height above the ground",
+          "surface": "Include houses and trees"
+        },
+        "data_description": {
+          "elevation": "Your eye level, a window or a solar panel.",
+          "surface": "Measures everything within 400 metres. Takes longer, and trees count as solid all year."
+        }
+      }
+    },
+    "progress": {
+      "measure": "Measuring the horizon. This takes from half a minute to a couple of minutes."
+    },
+    "error": {
+      "no_coverage": "Kartverket has no elevation data here. The integration works in Norway.",
+      "cannot_connect": "Could not reach Kartverket. Try again in a while."
+    },
+    "abort": {
+      "reconfigure_successful": "The place is updated."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "direct_sun": {
+        "name": "Direct sun",
+        "state": {
+          "on": "Sun",
+          "off": "No sun"
+        },
+        "state_attributes": {
+          "azimuth": {
+            "name": "Direction"
+          },
+          "sun_altitude": {
+            "name": "Sun altitude"
+          },
+          "horizon_altitude": {
+            "name": "Horizon altitude"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "next_sun": {
+        "name": "Next sun"
+      },
+      "next_shade": {
+        "name": "Next shade"
+      },
+      "first_sun": {
+        "name": "First sun today"
+      },
+      "last_sun": {
+        "name": "Last sun today"
+      },
+      "sun_today": {
+        "name": "Sun today"
+      },
+      "clearance": {
+        "name": "Sun above the horizon"
+      }
+    }
+  }
+}
