@@ -10,7 +10,6 @@ import voluptuous as vol
 
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ELEVATION, CONF_LATITUDE, CONF_LOCATION, CONF_LONGITUDE, CONF_NAME
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
     LocationSelector,
@@ -22,6 +21,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import CONF_GROUND, CONF_HORIZON, CONF_SURFACE, DOMAIN
+from .kartverket import fetcher
 from .terrain import NoCoverage, measure
 
 SCHEMA = vol.Schema(
@@ -102,20 +102,6 @@ class HorisontConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_progress_done(next_step_id="retry" if self._error else "finish")
 
     async def _measure(self) -> tuple[float, list[int]]:
-        session = async_get_clientsession(self.hass)
-
-        async def fetch(url: str) -> dict:
-            for attempt in range(4):
-                try:
-                    async with asyncio.timeout(20), session.get(url) as reply:
-                        reply.raise_for_status()
-                        return await reply.json()
-                except (ClientError, TimeoutError):
-                    if attempt == 3:
-                        raise
-                await asyncio.sleep(0.5 * 2**attempt)
-            raise TimeoutError
-
         shown = 0.0
 
         def progress(part: float) -> None:
@@ -126,7 +112,7 @@ class HorisontConfigFlow(ConfigFlow, domain=DOMAIN):
 
         place = self._input[CONF_LOCATION]
         return await measure(
-            fetch,
+            fetcher(self.hass),
             place[CONF_LATITUDE],
             place[CONF_LONGITUDE],
             self._input[CONF_ELEVATION],

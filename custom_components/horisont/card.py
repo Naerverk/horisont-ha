@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.loader import async_get_integration
 
-from .const import CARD, DOMAIN
+from .const import CARD, CONF_PEAKS, DOMAIN
 
 
 async def async_setup_card(hass: HomeAssistant) -> None:
@@ -41,4 +41,5 @@ def ws_card(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
     if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "No horisont place for this entity")
         return
-    connection.send_result(msg["id"], {"name": entry.title, **entry.runtime_data.card()})
+    result = {"name": entry.title, "peaks": entry.data.get(CONF_PEAKS, []), **entry.runtime_data.card()}
+    connection.send_result(msg["id"], result)
