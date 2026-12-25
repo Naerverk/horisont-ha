@@ -20,6 +20,23 @@ Er sola borte hele vinteren, viser «Neste sol» dagen den er tilbake.
 
 Skyer er ikke regnet med. Kombiner med en værintegrasjon hvis det betyr noe.
 
+## Kortet
+
+<img src="docs/kort.png" width="390" alt="Kortet for Gjevilvasshytta: horisonten med solbanen, når sola forsvinner og soltid i dag">
+
+Åpne dashbordet, trykk **Rediger > Legg til kort** og søk etter «horisont.». Velg «Direkte sol» for stedet.
+Kortet følger med integrasjonen, så du trenger ikke legge til noe annet. Finner du det ikke, last siden på nytt.
+
+- Et bredere kort viser mer av horisonten. Forholdet mellom høyde og bredde er alltid det samme.
+- Er sola bak fjellet, vises den som en stiplet ring.
+- Trykk på kortet for å se historikken.
+
+```yaml
+type: custom:horisont-card
+entity: binary_sensor.hytta_direkte_sol
+name: Hytta # valgfritt
+```
+
 ## Installer
 
 Fra Home Assistant 2026.11 er HACS bygget inn og heter Marketplace.

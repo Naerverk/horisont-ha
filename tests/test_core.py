@@ -101,3 +101,10 @@ def test_edge_of_the_data():
     except terrain.NoCoverage:
         return
     raise AssertionError("should refuse places without data")
+
+
+def test_path_covers_the_day():
+    start = datetime(2026, 12, 25, tzinfo=OSLO).timestamp()
+    path = HOME.path(start, start + solar.DAY)
+    assert len(path) == 145 and path[0][0] == start and path[-1][0] == start + solar.DAY
+    assert 175 < max(path, key=lambda p: p[2])[1] < 185

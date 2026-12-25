@@ -46,3 +46,25 @@ async def test_entities(hass):
     assert hass.states.get("binary_sensor.hytta_direct_sun").state in ("on", "off")
     assert len(hass.states.async_entity_ids("sensor")) == 6
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_card(hass, hass_ws_client, hass_client):
+    data = {**PLACE, "elevation": 2, "surface": False, "ground": 711.0, "horizon": SITE["line"]}
+    entry = MockConfigEntry(domain="horisont", title="Hytta", data=data)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    page = await (await hass_client()).get("/horisont/horisont-card.js")
+    assert page.status == 200 and "horisont-card" in await page.text()
+
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "horisont/card", "entity_id": "binary_sensor.hytta_direct_sun"})
+    answer = await ws.receive_json()
+    assert answer["success"]
+    card = answer["result"]
+    assert card["name"] == "Hytta" and len(card["horizon"]) == 360 and len(card["path"]) > 130
+    assert not {"latitude", "longitude", "lat", "lon"} & card.keys()
+
+    await ws.send_json_auto_id({"type": "horisont/card", "entity_id": "sun.sun"})
+    assert not (await ws.receive_json())["success"]

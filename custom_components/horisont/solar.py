@@ -84,6 +84,14 @@ class Horizon:
             out.append((since, end))
         return out
 
+    def path(self, start: float, end: float, step: float = 600) -> list[tuple[float, float, float]]:
+        """Where the sun is between two times: time, azimuth and altitude."""
+        out = []
+        for i in range(int((end - start) // step) + 1):
+            az, alt = position(start + i * step, self.lat, self.lon)
+            out.append((start + i * step, round(az, 2), round(alt, 2)))
+        return out
+
     def next_change(self, after: float, want: bool, days: int = 370) -> float | None:
         """Next time the sun appears (want=True) or disappears (want=False)."""
         state, t = self.sunny(after), after
