@@ -28,7 +28,8 @@ Skyer er ikke regnet med. Kombiner med en værintegrasjon hvis det betyr noe.
 Kortet følger med integrasjonen, så du trenger ikke legge til noe annet. Finner du det ikke, last siden på nytt.
 
 - Et bredere kort viser mer av horisonten. Forholdet mellom høyde og bredde er alltid det samme.
-- Fjelltoppene vises med navn og høyde, så mange det er plass til. Slå dem av i oppsettet av kortet.
+- Fjelltoppene vises med navn og høyde, så mange det er plass til. Slå dem av og på med
+  bryteren «Toppnavn» nederst i kortet. Valget huskes i nettleseren eller appen du bruker.
 - Er sola bak fjellet, vises den som en stiplet ring.
 - Trykk på kortet for å se historikken.
 
@@ -36,7 +37,6 @@ Kortet følger med integrasjonen, så du trenger ikke legge til noe annet. Finne
 type: custom:horisont-card
 entity: binary_sensor.hytta_direkte_sol
 name: Hytta # valgfritt
-peaks: true # navn på toppene
 ```
 
 ## Installer

@@ -7,7 +7,7 @@ const NO = {
   today: 'Sol i dag', change: 'Fra i går', over: 'Over horisonten', under: 'Under horisonten', none: 'Ingen', same: 'Likt',
   h: 't', min: 'min', dirs: ['Nord', 'Nordøst', 'Øst', 'Sørøst', 'Sør', 'Sørvest', 'Vest', 'Nordvest'],
   missing: 'Finner ikke stedet. Velg «Direkte sol» fra horisont. i kortet.', loading: 'Henter horisonten',
-  entity: 'Sted', name: 'Navn (valgfritt)', peaks: 'Vis navn på toppene', above: 'moh.', about: 'Horisonten med dagens solbane, og når sola kommer og går.',
+  entity: 'Sted', name: 'Navn (valgfritt)', peaks: 'Toppnavn', above: 'moh.', about: 'Horisonten med dagens solbane, og når sola kommer og går.',
 };
 const EN = {
   until: 'Sun until', comes: 'Sun at', back: 'Sun returns', tomorrow: 'tomorrow', always: 'Sun all day', never: 'No sun here',
@@ -15,7 +15,7 @@ const EN = {
   today: 'Sun today', change: 'Since yesterday', over: 'Above the horizon', under: 'Below the horizon', none: 'None', same: 'Same',
   h: 'h', min: 'min', dirs: ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'],
   missing: 'Place not found. Choose “Direct sun” from horisont. in the card.', loading: 'Loading the horizon',
-  entity: 'Place', name: 'Name (optional)', peaks: 'Show names of peaks', above: 'm', about: 'The horizon with today’s sun, and when the sun comes and goes.',
+  entity: 'Place', name: 'Name (optional)', peaks: 'Names of peaks', above: 'm', about: 'The horizon with today’s sun, and when the sun comes and goes.',
 };
 const norwegian = lang => /^(nb|nn|no)/.test(lang || '');
 const words = lang => (norwegian(lang) ? NO : EN);
@@ -144,8 +144,17 @@ export function picture(d, width, clock, dirs, unit) {
 
 const STYLE = `
 :host{display:block}
-ha-card{overflow:hidden;cursor:pointer;height:100%}
-ha-card:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+ha-card{overflow:hidden;height:100%}
+.body{cursor:pointer}
+.head:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:2px}
+button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 16px;border:0;border-top:1px solid var(--divider-color,rgb(127 127 127/.25));background:none;color:var(--primary-text-color);font:inherit;font-size:14px;cursor:pointer}
+button[hidden]{display:none}
+button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px}
+button i{position:relative;width:40px;height:24px;border-radius:12px;background:var(--secondary-text-color,#777);transition:background .15s}
+button i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+button[aria-checked=true] i{background:var(--primary-color,#03a9f4)}
+button[aria-checked=true] i::after{transform:translateX(16px)}
+@media (prefers-reduced-motion:reduce){button i,button i::after{transition:none}}
 .view{position:relative}
 svg{display:block;width:100%;height:auto;font:500 12px var(--ha-font-family-body,Roboto,system-ui,sans-serif)}
 .track{fill:none;stroke:#f2c55c;stroke-width:2.5}
@@ -167,11 +176,14 @@ class HorisontCard extends HTMLElement {
   // The frame comes first, so the card has a width before there is anything to draw.
   constructor() {
     super();
-    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${STYLE}</style><ha-card tabindex="0" role="button"></ha-card>`;
-    this.card = this.shadowRoot.querySelector('ha-card');
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${STYLE}</style><ha-card><div class="body"></div><button type="button" role="switch" hidden><span></span><i></i></button></ha-card>`;
+    this.body = this.shadowRoot.querySelector('.body');
+    // The switch is kept between drawings, so it does not lose focus every minute.
+    this.toggle = this.shadowRoot.querySelector('button');
+    this.toggle.addEventListener('click', () => { this.names = !this.names; this.draw(); });
     const open = () => this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: this.config.entity } }));
-    this.card.addEventListener('click', open);
-    this.card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    this.body.addEventListener('click', open);
+    this.body.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   }
   static getConfigForm() {
     const w = words(document.querySelector('home-assistant')?.hass?.language);
@@ -179,7 +191,6 @@ class HorisontCard extends HTMLElement {
       schema: [
         { name: 'entity', required: true, selector: { entity: { filter: [{ integration: 'horisont', domain: 'binary_sensor' }] } } },
         { name: 'name', selector: { text: {} } },
-        { name: 'peaks', default: true, selector: { boolean: {} } },
       ],
       computeLabel: field => w[field.name],
     };
@@ -187,7 +198,10 @@ class HorisontCard extends HTMLElement {
   static getStubConfig(hass) {
     return { entity: Object.values(hass.entities ?? {}).find(e => e.platform === 'horisont' && e.entity_id.startsWith('binary_sensor.'))?.entity_id ?? '' };
   }
-  getCardSize() { return 6; }
+  /** Names of peaks on or off. Remembered for this place in this browser. */
+  get names() { try { return localStorage.getItem(`horisont-card:${this.config.entity}`) !== 'off'; } catch { return this.off !== true; } }
+  set names(on) { this.off = !on; try { localStorage.setItem(`horisont-card:${this.config.entity}`, on ? 'on' : 'off'); } catch { /* not remembered */ } }
+  getCardSize() { return 7; }
   getGridOptions() { return { columns: 12, min_columns: 6, rows: 'auto' }; }
 
   setConfig(config) {
@@ -255,12 +269,15 @@ class HorisontCard extends HTMLElement {
     if (!this._hass || !this.width) return;
     this.lang = this._hass.language;
     const w = words(this.lang), d = this.data;
-    if (!d) { this.card.innerHTML = `<div class="note">${this.failed ? w.missing : w.loading}</div>`; return; }
+    this.toggle.hidden = !d?.peaks?.length;
+    this.toggle.firstChild.textContent = w.peaks;
+    this.toggle.setAttribute('aria-checked', this.names);
+    if (!d) { this.body.innerHTML = `<div class="note">${this.failed ? w.missing : w.loading}</div>`; return; }
     const [big, small] = this.headline(d, Date.now() / 1000), num = v => new Intl.NumberFormat(norwegian(this.lang) ? 'nb' : this.lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(v);
     const change = Math.round(d.change / 60) ? `${d.change > 0 ? '+' : '\u2212'}${this.span(d.change)}` : w.same;
-    this.card.className = this.width < 330 ? 'narrow' : '';
-    this.card.innerHTML = `<div class="view">${picture(d, this.width, t => this.hour(t), w.dirs, this.config.peaks === false ? '' : w.above).svg}
-<div class="head"><div>${esc(this.config.name || d.name)}</div><strong>${esc(big)}</strong><div>${esc(small)}</div></div></div>
+    this.body.className = this.width < 330 ? 'body narrow' : 'body';
+    this.body.innerHTML = `<div class="view">${picture(d, this.width, t => this.hour(t), w.dirs, this.names ? w.above : '').svg}
+<div class="head" tabindex="0" role="button"><div>${esc(this.config.name || d.name)}</div><strong>${esc(big)}</strong><div>${esc(small)}</div></div></div>
 <dl><div><dt>${w.today}</dt><dd>${d.today ? this.span(d.today) : w.none}</dd></div><div><dt>${w.change}</dt><dd>${change}</dd></div>
 <div><dt>${d.clearance > 0 ? w.over : w.under}</dt><dd>${num(Math.abs(d.clearance))}\u00b0</dd></div></dl>`;
   }
