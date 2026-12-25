@@ -7,7 +7,7 @@ const NO = {
   today: 'Sol i dag', change: 'Fra i går', over: 'Over horisonten', under: 'Under horisonten', none: 'Ingen', same: 'Likt',
   h: 't', min: 'min', dirs: ['Nord', 'Nordøst', 'Øst', 'Sørøst', 'Sør', 'Sørvest', 'Vest', 'Nordvest'],
   missing: 'Finner ikke stedet. Velg «Direkte sol» fra horisont. i kortet.', loading: 'Henter horisonten',
-  entity: 'Sted', name: 'Navn (valgfritt)', about: 'Horisonten med dagens solbane, og når sola kommer og går.',
+  entity: 'Sted', name: 'Navn (valgfritt)', peaks: 'Vis navn på toppene', above: 'moh.', about: 'Horisonten med dagens solbane, og når sola kommer og går.',
 };
 const EN = {
   until: 'Sun until', comes: 'Sun at', back: 'Sun returns', tomorrow: 'tomorrow', always: 'Sun all day', never: 'No sun here',
@@ -15,7 +15,7 @@ const EN = {
   today: 'Sun today', change: 'Since yesterday', over: 'Above the horizon', under: 'Below the horizon', none: 'None', same: 'Same',
   h: 'h', min: 'min', dirs: ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'],
   missing: 'Place not found. Choose “Direct sun” from horisont. in the card.', loading: 'Loading the horizon',
-  entity: 'Place', name: 'Name (optional)', about: 'The horizon with today’s sun, and when the sun comes and goes.',
+  entity: 'Place', name: 'Name (optional)', peaks: 'Show names of peaks', above: 'm', about: 'The horizon with today’s sun, and when the sun comes and goes.',
 };
 const norwegian = lang => /^(nb|nn|no)/.test(lang || '');
 const words = lang => (norwegian(lang) ? NO : EN);
@@ -46,8 +46,41 @@ const STRETCH = 1.5; // height per degree against width per degree, as on the we
 const wrap = d => ((d + 540) % 360) - 180;
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
+const FONT = '500 11.5px Roboto,system-ui,sans-serif';
+let pen;
+const wide = text => { pen ??= document.createElement('canvas').getContext('2d'); pen.font = FONT; return pen.measureText(text).width + 12; };
+/** Names of peaks at 45 degrees with the elevation behind, as on the website. The most important get room first. */
+function labels(peaks, width, place, taken, unit) {
+  const q = Math.SQRT1_2, half = 9, shown = [];
+  let out = '';
+  for (const p of peaks) {
+    const [x, y] = place(p);
+    if (x < 12) continue;
+    // The whole label if there is room, otherwise the name alone.
+    let text = `${p.name} (${p.elevation} ${unit})`, len = wide(text);
+    if (x + (len + half) * q > width) { text = p.name; len = wide(text); }
+    if (x + (len + half) * q > width) continue;
+    for (let row = 0; row < 3; row++) {
+      const base = y - 14 - row * 22;
+      if (base - (len + half) * q < HEAD - 14) break;
+      // Turned 45 degrees the labels become ordinary rectangles.
+      const u = (x - base) * q, v = (x + base) * q;
+      const cuts = (a, b) => { const t = (a.x - b.x) / q; return t > -half && t < b.len + half && b.base - (a.x - b.x) > a.base - half * 1.5 && b.base - (a.x - b.x) < a.y; };
+      const me = { x, y, base, len, u, v };
+      if (shown.some(o => (Math.abs(o.v - v) < half * 2 + 2 && u < o.u + o.len + 5 && o.u < u + len + 5) || cuts(me, o) || cuts(o, me))) continue;
+      // Leave the sun and the hours free.
+      if (taken.some(([a, b, r]) => { const du = (a - b) * q, dv = (a + b) * q; return Math.hypot(du - Math.min(u + len, Math.max(u, du)), Math.max(0, Math.abs(dv - v) - half)) < r || (Math.abs(a - x) < r && b > base && b < y); })) continue;
+      shown.push(me);
+      const s = n => n.toFixed(1);
+      out += `<path d="M${s(x)} ${s(base)}V${s(y)}"/><g transform="translate(${s(x)} ${s(base)}) rotate(-45)"><rect y="${-half}" width="${s(len)}" height="${half * 2}" rx="3"/><text x="6" y="4">${esc(text)}</text></g>`;
+      break;
+    }
+  }
+  return out;
+}
+
 /** The picture as SVG. The scale is fixed for a place, so a wider card shows more of the horizon. */
-export function picture(d, width, clock, dirs) {
+export function picture(d, width, clock, dirs, unit) {
   const ky = Math.max(SKY_HEIGHT / Math.min(90, d.top), STRETCH * width / 360), kx = ky / STRETCH;
   const base = Math.round(HEAD + Math.min(90, d.top) * ky), H = base + FOOT, half = width / 2 / kx;
   // The middle of the day stays centred. Turn only when the sun is up and would fall outside.
@@ -73,19 +106,22 @@ export function picture(d, width, clock, dirs) {
   const seen = d.path.filter(([, az, alt]) => alt > line(az));
   const every = seen.length > 42 ? 2 : 1;
   let hours = '';
+  const taken = d.sunny ? [[sx, sy, 12]] : [];
   for (const [t, az, alt] of seen) {
     const hour = clock(t);
     if (hour === null || hour % every) continue;
     const px = x(az), py = y(alt);
     if (px < 8 || px > width - 8) continue;
     hours += `<circle cx="${f(px)}" cy="${f(py)}" r="2.6"/>`;
-    if (Math.hypot(px - sx, py - sy) > 24 || !d.sunny) hours += `<text x="${f(px)}" y="${f(py - 8)}">${hour}</text>`;
+    if (Math.hypot(px - sx, py - sy) > 24 || !d.sunny) { taken.push([px, py - 12, 8]); hours += `<text x="${f(px)}" y="${f(py - 8)}">${hour}</text>`; }
   }
 
   let sun = '';
   if (d.sunny) sun = `<circle cx="${f(sx)}" cy="${f(sy)}" r="9" fill="#fff6da"/>`;
   else if (sy < H - FOOT) sun = `<circle cx="${f(sx)}" cy="${f(sy)}" r="9" fill="none" stroke="#ffe08a" stroke-width="2" stroke-dasharray="4 4"/>`;
   const glow = d.altitude > -8 ? `<circle cx="${f(sx)}" cy="${f(sy)}" r="${f(Math.min(240, width * 0.45))}" fill="url(#glow)" opacity="${f(Math.min(1, (d.altitude + 8) / 8))}"/>` : '';
+
+  const names = unit ? labels(d.peaks ?? [], width, p => [x(p.azimuth), Math.min(y(p.altitude), y(line(p.azimuth)))], taken, unit) : '';
 
   let compass = '';
   for (let a = 0; a < 360; a += 45) {
@@ -99,7 +135,7 @@ export function picture(d, width, clock, dirs) {
 <linearGradient id="ground" gradientUnits="userSpaceOnUse" y1="${f(base - 40)}" x2="0" y2="${H - 24}"><stop stop-color="${pal.ridge}"/><stop offset="1" stop-color="${pal.near}"/></linearGradient></defs>
 <rect width="${width}" height="${base + 1}" fill="url(#sky)"/>${glow}
 <path class="track" d="${track}"/><g class="hours">${hours}</g>${d.sunny ? sun : ''}
-<path class="ground" d="${ground}" fill="url(#ground)"/>${d.sunny ? '' : sun}<g class="compass">${compass}</g></svg>`;
+<path class="ground" d="${ground}" fill="url(#ground)"/>${d.sunny ? '' : sun}<g class="peaks">${names}</g><g class="compass">${compass}</g></svg>`;
   return { svg, height: H };
 }
 
@@ -111,6 +147,7 @@ ha-card:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
 svg{display:block;width:100%;height:auto;font:500 12px var(--ha-font-family-body,Roboto,system-ui,sans-serif)}
 .track{fill:none;stroke:#f2c55c;stroke-width:2.5}
 .hours{fill:#fff3cf;text-anchor:middle}
+.peaks path{stroke:#fff;stroke-opacity:.8}.peaks rect{fill:rgb(19 20 22/.66)}.peaks text{fill:#fff;font:${FONT}}
 .compass{fill:#fff;stroke:none;text-anchor:middle}
 .compass path{stroke:#fff;stroke-opacity:.7}
 .compass text{fill-opacity:.85}.compass .main{font-weight:700;font-size:14px;fill-opacity:1}
@@ -139,6 +176,7 @@ class HorisontCard extends HTMLElement {
       schema: [
         { name: 'entity', required: true, selector: { entity: { filter: [{ integration: 'horisont', domain: 'binary_sensor' }] } } },
         { name: 'name', selector: { text: {} } },
+        { name: 'peaks', default: true, selector: { boolean: {} } },
       ],
       computeLabel: field => w[field.name],
     };
@@ -218,7 +256,7 @@ class HorisontCard extends HTMLElement {
     const [big, small] = this.headline(d, Date.now() / 1000), num = v => new Intl.NumberFormat(norwegian(this.lang) ? 'nb' : this.lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(v);
     const change = Math.round(d.change / 60) ? `${d.change > 0 ? '+' : '\u2212'}${this.span(d.change)}` : w.same;
     this.card.className = this.width < 330 ? 'narrow' : '';
-    this.card.innerHTML = `<div class="view">${picture(d, this.width, t => this.hour(t), w.dirs).svg}
+    this.card.innerHTML = `<div class="view">${picture(d, this.width, t => this.hour(t), w.dirs, this.config.peaks === false ? '' : w.above).svg}
 <div class="head"><div>${esc(this.config.name || d.name)}</div><strong>${esc(big)}</strong><div>${esc(small)}</div></div></div>
 <dl><div><dt>${w.today}</dt><dd>${d.today ? this.span(d.today) : w.none}</dd></div><div><dt>${w.change}</dt><dd>${change}</dd></div>
 <div><dt>${d.clearance > 0 ? w.over : w.under}</dt><dd>${num(Math.abs(d.clearance))}\u00b0</dd></div></dl>`;

@@ -28,6 +28,7 @@ Skyer er ikke regnet med. Kombiner med en værintegrasjon hvis det betyr noe.
 Kortet følger med integrasjonen, så du trenger ikke legge til noe annet. Finner du det ikke, last siden på nytt.
 
 - Et bredere kort viser mer av horisonten. Forholdet mellom høyde og bredde er alltid det samme.
+- Fjelltoppene vises med navn og høyde, så mange det er plass til. Slå dem av i oppsettet av kortet.
 - Er sola bak fjellet, vises den som en stiplet ring.
 - Trykk på kortet for å se historikken.
 
@@ -35,6 +36,7 @@ Kortet følger med integrasjonen, så du trenger ikke legge til noe annet. Finne
 type: custom:horisont-card
 entity: binary_sensor.hytta_direkte_sol
 name: Hytta # valgfritt
+peaks: true # navn på toppene
 ```
 
 ## Installer
@@ -84,9 +86,10 @@ automation:
 - Virker i Norge, der Kartverket har høyder. Nær grensen mangler fjell som ligger på den andre siden.
 - «Ta med hus og trær» måler alt innen 400 meter. Trær regnes som tette hele året, og modellen kan være
   noen år gammel. En meter eller to kan bety mye tett på en vegg.
-- Koordinatene sendes til Kartverket når horisonten måles, og ellers ingen steder. Rundt 200 små oppslag
-  uten hus og trær, rundt 550 med.
+- Koordinatene sendes til Kartverket når horisonten måles og toppnavnene hentes, og ellers ingen steder.
+  Horisonten trenger rundt 200 små oppslag, eller rundt 550 med hus og trær. Toppnavnene hentes i bakgrunnen
+  rett etterpå.
 
 ## Kilder og lisens
 
-Høydedata: © Kartverket (CC BY 4.0). Koden har MIT-lisens. Et nærverk-prosjekt.
+Høydedata og stedsnavn: © Kartverket (CC BY 4.0). Koden har MIT-lisens. Et nærverk-prosjekt.

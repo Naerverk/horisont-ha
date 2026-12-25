@@ -23,6 +23,14 @@ jobs:
       - run: pip install habluetooth -c "$(python -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')"
       - run: python tests/requirements.py > /tmp/needs.txt && pip install -r /tmp/needs.txt
       - run: python -m pytest -q
+  kartverket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python tests/live.py
   hassfest:
     runs-on: ubuntu-latest
     steps:

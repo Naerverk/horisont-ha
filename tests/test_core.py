@@ -108,3 +108,27 @@ def test_path_covers_the_day():
     path = HOME.path(start, start + solar.DAY)
     assert len(path) == 145 and path[0][0] == start and path[-1][0] == start + solar.DAY
     assert 175 < max(path, key=lambda p: p[2])[1] < 185
+
+
+def test_peaks_that_can_be_seen():
+    def place(number, name, east, kind="Fjell"):
+        lat, lon = terrain.destination(62, 9, 90 if east > 0 else 270, abs(east))
+        return {
+            "stedsnummer": number,
+            "navneobjekttype": kind,
+            "stedsnavn": [{"skrivemåte": "Gammelt navn", "navnestatus": "sidenavn"},
+                          {"skrivemåte": name, "navnestatus": "hovednavn"}],
+            "representasjonspunkt": {"nord": lat, "øst": lon},
+        }
+
+    async def fetch(url):
+        if "stedsnavn" in url:
+            return {"navn": [place(1, "Storfjellet", 5000), place(2, "Bakfjellet", 9000), place(3, "Vika", -3000, "Vik")]}
+        points = json.loads(url.split("punkter=")[1])
+        return {"punkter": [{"z": 1100.0 if abs(north_east(*p)[1]) > 4900 else 100.0} for p in points]}
+
+    line = [0] * 360
+    line[89:92] = [1080] * 3
+    peaks = asyncio.run(terrain.find_peaks(fetch, 62, 9, 102, line))
+    assert [p["name"] for p in peaks] == ["Storfjellet"]
+    assert peaks[0]["elevation"] == 1100 and abs(peaks[0]["azimuth"] - 90) < 0.1 and 11 < peaks[0]["altitude"] < 11.5

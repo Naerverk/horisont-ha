@@ -8,8 +8,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .card import async_setup_card
-from .const import DOMAIN
+from .const import CONF_PEAKS, DOMAIN
 from .coordinator import HorisontConfigEntry, HorisontCoordinator
+from .kartverket import store_peaks
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -27,6 +28,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: HorisontConfigEntry) -> 
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if CONF_PEAKS not in entry.data:
+        entry.async_create_background_task(hass, store_peaks(hass, entry), f"{DOMAIN}_peaks")
     return True
 
 

@@ -17,7 +17,7 @@ class HorisontEntity(CoordinatorEntity[HorisontCoordinator]):
     """An entity that belongs to a place."""
 
     _attr_has_entity_name = True
-    _attr_attribution = "Høydedata: © Kartverket (CC BY 4.0)"
+    _attr_attribution = "Høydedata og stedsnavn: © Kartverket (CC BY 4.0)"
 
     def __init__(self, coordinator: HorisontCoordinator, description: EntityDescription) -> None:
         """Set up identity and device."""
