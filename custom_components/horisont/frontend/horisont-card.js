@@ -49,17 +49,22 @@ const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const FONT = '500 11.5px Roboto,system-ui,sans-serif';
 let pen;
 const wide = text => { pen ??= document.createElement('canvas').getContext('2d'); pen.font = FONT; return pen.measureText(text).width + 12; };
+/** Tell if a label or its stem comes within r of a point. */
+const covers = (o, a, b, r) => {
+  const u = (a - b) * Math.SQRT1_2, v = (a + b) * Math.SQRT1_2;
+  return Math.hypot(u - Math.min(o.u + o.len, Math.max(o.u, u)), Math.max(0, Math.abs(v - o.v) - 9)) < r || (Math.abs(a - o.x) < r && b > o.base && b < o.y);
+};
 /** Names of peaks at 45 degrees with the elevation behind, as on the website. The most important get room first. */
-function labels(peaks, width, place, taken, unit) {
+function labels(peaks, width, place, sun, unit) {
   const q = Math.SQRT1_2, half = 9, shown = [];
   let out = '';
   for (const p of peaks) {
     const [x, y] = place(p);
     if (x < 12) continue;
-    // The whole label if there is room, otherwise the name alone.
-    let text = `${p.name} (${p.elevation} ${unit})`, len = wide(text);
-    if (x + (len + half) * q > width) { text = p.name; len = wide(text); }
-    if (x + (len + half) * q > width) continue;
+    // Near the edge the elevation is written shorter.
+    const text = [`${p.name} (${p.elevation} ${unit})`, `${p.name} ${p.elevation} m`, p.name].find(t => x + (wide(t) + half) * q <= width);
+    if (!text) continue;
+    const len = wide(text);
     for (let row = 0; row < 3; row++) {
       const base = y - 14 - row * 22;
       if (base - (len + half) * q < HEAD - 14) break;
@@ -68,15 +73,14 @@ function labels(peaks, width, place, taken, unit) {
       const cuts = (a, b) => { const t = (a.x - b.x) / q; return t > -half && t < b.len + half && b.base - (a.x - b.x) > a.base - half * 1.5 && b.base - (a.x - b.x) < a.y; };
       const me = { x, y, base, len, u, v };
       if (shown.some(o => (Math.abs(o.v - v) < half * 2 + 2 && u < o.u + o.len + 5 && o.u < u + len + 5) || cuts(me, o) || cuts(o, me))) continue;
-      // Leave the sun and the hours free.
-      if (taken.some(([a, b, r]) => { const du = (a - b) * q, dv = (a + b) * q; return Math.hypot(du - Math.min(u + len, Math.max(u, du)), Math.max(0, Math.abs(dv - v) - half)) < r || (Math.abs(a - x) < r && b > base && b < y); })) continue;
+      if (sun && covers(me, sun[0], sun[1], 12)) continue;
       shown.push(me);
       const s = n => n.toFixed(1);
       out += `<path d="M${s(x)} ${s(base)}V${s(y)}"/><g transform="translate(${s(x)} ${s(base)}) rotate(-45)"><rect y="${-half}" width="${s(len)}" height="${half * 2}" rx="3"/><text x="6" y="4">${esc(text)}</text></g>`;
       break;
     }
   }
-  return out;
+  return { out, shown };
 }
 
 /** The picture as SVG. The scale is fixed for a place, so a wider card shows more of the horizon. */
@@ -105,23 +109,22 @@ export function picture(d, width, clock, dirs, unit) {
   const sx = x(d.azimuth), sy = y(d.altitude);
   const seen = d.path.filter(([, az, alt]) => alt > line(az));
   const every = seen.length > 42 ? 2 : 1;
+  const names = labels(unit ? d.peaks ?? [] : [], width, p => [x(p.azimuth), Math.min(y(p.altitude), y(line(p.azimuth)))], d.sunny && [sx, sy], unit);
+  // The hours give way to the names.
   let hours = '';
-  const taken = d.sunny ? [[sx, sy, 12]] : [];
   for (const [t, az, alt] of seen) {
     const hour = clock(t);
     if (hour === null || hour % every) continue;
     const px = x(az), py = y(alt);
     if (px < 8 || px > width - 8) continue;
     hours += `<circle cx="${f(px)}" cy="${f(py)}" r="2.6"/>`;
-    if (Math.hypot(px - sx, py - sy) > 24 || !d.sunny) { taken.push([px, py - 12, 8]); hours += `<text x="${f(px)}" y="${f(py - 8)}">${hour}</text>`; }
+    if ((Math.hypot(px - sx, py - sy) > 24 || !d.sunny) && !names.shown.some(o => covers(o, px, py - 12, 7))) hours += `<text x="${f(px)}" y="${f(py - 8)}">${hour}</text>`;
   }
 
   let sun = '';
   if (d.sunny) sun = `<circle cx="${f(sx)}" cy="${f(sy)}" r="9" fill="#fff6da"/>`;
   else if (sy < H - FOOT) sun = `<circle cx="${f(sx)}" cy="${f(sy)}" r="9" fill="none" stroke="#ffe08a" stroke-width="2" stroke-dasharray="4 4"/>`;
   const glow = d.altitude > -8 ? `<circle cx="${f(sx)}" cy="${f(sy)}" r="${f(Math.min(240, width * 0.45))}" fill="url(#glow)" opacity="${f(Math.min(1, (d.altitude + 8) / 8))}"/>` : '';
-
-  const names = unit ? labels(d.peaks ?? [], width, p => [x(p.azimuth), Math.min(y(p.altitude), y(line(p.azimuth)))], taken, unit) : '';
 
   let compass = '';
   for (let a = 0; a < 360; a += 45) {
@@ -135,7 +138,7 @@ export function picture(d, width, clock, dirs, unit) {
 <linearGradient id="ground" gradientUnits="userSpaceOnUse" y1="${f(base - 40)}" x2="0" y2="${H - 24}"><stop stop-color="${pal.ridge}"/><stop offset="1" stop-color="${pal.near}"/></linearGradient></defs>
 <rect width="${width}" height="${base + 1}" fill="url(#sky)"/>${glow}
 <path class="track" d="${track}"/><g class="hours">${hours}</g>${d.sunny ? sun : ''}
-<path class="ground" d="${ground}" fill="url(#ground)"/>${d.sunny ? '' : sun}<g class="peaks">${names}</g><g class="compass">${compass}</g></svg>`;
+<path class="ground" d="${ground}" fill="url(#ground)"/>${d.sunny ? '' : sun}<g class="peaks">${names.out}</g><g class="compass">${compass}</g></svg>`;
   return { svg, height: H };
 }
 
